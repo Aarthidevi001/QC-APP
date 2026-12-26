@@ -75,8 +75,8 @@ export default function ExcelApp() {
             }
           />
           <div className="grid gap-4 sm:grid-cols-2">
-            <UploadCard title="Original workbook" subtitle="The baseline revision" slot={originalSlot} accentLabel="Original" />
-            <UploadCard title="Revised workbook" subtitle="The updated revision" slot={revisedSlot} accentLabel="Revised" />
+            <UploadCard title="Input workbook" subtitle="The source document" slot={originalSlot} accentLabel="Original" />
+            <UploadCard title="Output workbook" subtitle="The file to check" slot={revisedSlot} accentLabel="Revised" />
           </div>
         </section>
 

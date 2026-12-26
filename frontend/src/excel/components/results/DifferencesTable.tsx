@@ -40,8 +40,8 @@ export function DifferencesTable({ rows }: { rows: DifferenceRow[] }) {
           <tr className="border-b border-line text-left text-xs font-medium uppercase tracking-wide text-ink-faint">
             <th scope="col" className="py-2.5 pr-4 font-medium">Tag Number</th>
             <th scope="col" className="py-2.5 pr-4 font-medium">Column</th>
-            <th scope="col" className="py-2.5 pr-4 font-medium">Original value</th>
-            <th scope="col" className="py-2.5 pr-4 font-medium">Revised value</th>
+            <th scope="col" className="py-2.5 pr-4 font-medium">Input value</th>
+            <th scope="col" className="py-2.5 pr-4 font-medium">Output value</th>
             <th scope="col" className="py-2.5 pr-4 font-medium">Status</th>
           </tr>
         </thead>
@@ -51,7 +51,9 @@ export function DifferencesTable({ rows }: { rows: DifferenceRow[] }) {
             return (
               <tr key={row.id} className="border-b border-line/70 last:border-0 hover:bg-sunken/50">
                 <td className="py-2.5 pr-4 font-mono text-[13px] font-medium text-ink">{row.tagNumber}</td>
-                <td className="py-2.5 pr-4 text-ink-soft">{display.columnLabel}</td>
+                <td className="py-2.5 pr-4 text-ink-soft">{display.columnLabel}
+                  {row.confirm && <span className="ml-2 rounded bg-[#ffc000] px-1.5 text-xs text-ink">Confirm</span>}
+                </td>
                 <td className="py-2.5 pr-4 max-w-56">
                   <ValueCell value={display.originalDisplay} />
                 </td>

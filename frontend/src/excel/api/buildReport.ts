@@ -36,6 +36,11 @@ export function buildComparisonReport(result: ComparisonResult): Blob {
   diffSheet['!cols'] = [{ wch: 14 }, { wch: 20 }, { wch: 28 }, { wch: 28 }, { wch: 12 }, { wch: 34 }]
   XLSX.utils.book_append_sheet(workbook, diffSheet, 'Differences')
 
+  XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([
+    ['Column', 'Status'],
+    ...(result.onlyOriginalColumns ?? []).map((c) => [c, 'Not found in output']),
+    ...(result.onlyRevisedColumns ?? []).map((c) => [c, 'Added in output']),
+  ]), 'Columns not matched')
   const buffer = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' })
   return new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

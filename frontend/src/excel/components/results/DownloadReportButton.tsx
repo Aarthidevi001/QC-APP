@@ -5,23 +5,38 @@ import { comparisonApi } from '@/excel/api'
 import { downloadBlob } from '@/excel/utils/download'
 import type { ComparisonResult } from '@/excel/types/domain'
 
-export function DownloadReportButton({ result }: { result: ComparisonResult }) {
-  const [isBuilding, setIsBuilding] = useState(false)
+const DOWNLOADS = [
+  { key: 'side', label: 'Input vs Output (one sheet)', file: 'input-vs-output' },
+  { key: 'original', label: 'Highlighted input', file: 'input-highlighted' },
+  { key: 'revised', label: 'Highlighted output', file: 'output-highlighted' },
+  { key: 'report', label: 'Download report', file: 'comparison-report' },
+] as const
 
-  const handleDownload = async () => {
-    setIsBuilding(true)
+export function DownloadReportButton({ result }: { result: ComparisonResult }) {
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const download = async (key: (typeof DOWNLOADS)[number]['key'], name: string) => {
+    setBusy(key)
+    setError(null)
     try {
-      const blob = await comparisonApi.buildReport(result)
-      const stamp = new Date(result.runAt).toISOString().slice(0, 10)
-      downloadBlob(blob, `comparison-report-${stamp}.xlsx`)
+      const blob = key === 'report' ? await comparisonApi.buildReport(result) : key === 'side' ? await comparisonApi.buildSideBySide(result) : await comparisonApi.buildHighlighted(result, key)
+      downloadBlob(blob, `${name}-${new Date(result.runAt).toISOString().slice(0, 10)}.xlsx`)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Download failed.')
     } finally {
-      setIsBuilding(false)
+      setBusy(null)
     }
   }
 
   return (
-    <Button variant="secondary" size="sm" icon={<DownloadIcon className="size-4" />} loading={isBuilding} onClick={() => void handleDownload()}>
-      Download report
-    </Button>
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      {DOWNLOADS.map((d) => (
+        <Button key={d.key} variant="secondary" size="sm" icon={<DownloadIcon className="size-4" />} loading={busy === d.key} disabled={busy !== null} onClick={() => void download(d.key, d.file)}>
+          {d.label}
+        </Button>
+      ))}
+      {error && <p className="w-full text-right text-sm text-removed">{error}</p>}
+    </div>
   )
 }

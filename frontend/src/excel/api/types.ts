@@ -17,6 +17,10 @@ export interface ComparisonApi {
   /** Column headers for a sheet, used to populate the "ignore these columns" picker. */
   getSheetColumns(workbookId: string, sheetName: string): Promise<string[]>
   runComparison(params: RunComparisonParams): Promise<ComparisonResult>
+  buildHighlighted(result: ComparisonResult, side: 'original' | 'revised'): Promise<Blob>
+
+  buildSideBySide(result: ComparisonResult): Promise<Blob>
+
   buildReport(result: ComparisonResult): Promise<Blob>
   loadSampleWorkbooks(): Promise<{ original: File; revised: File }>
 }

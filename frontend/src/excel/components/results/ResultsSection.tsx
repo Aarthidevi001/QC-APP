@@ -38,6 +38,15 @@ function ResultsBody({ result }: { result: ComparisonResult }) {
   return (
     <div className="space-y-6 animate-fade">
       <SummaryCards summary={result.summary} />
+      {[
+        { title: 'Input columns not found in output', items: result.onlyOriginalColumns },
+        { title: 'Added columns in output (not in input)', items: result.onlyRevisedColumns },
+      ].map((g) => g.items && g.items.length > 0 && (
+        <details key={g.title} className="rounded-xl border border-line px-4 py-3 text-sm">
+          <summary className="cursor-pointer font-medium">{g.title}: {g.items.length}</summary>
+          <p className="mt-2 text-ink-soft">{g.items.join(', ')}</p>
+        </details>
+      ))}
       <div className="space-y-4">
         <DifferencesToolbar {...filterState} />
         <DifferencesTable rows={filterState.filtered} />

@@ -56,6 +56,13 @@ export interface DifferenceRow {
   originalValue: string | null
   revisedValue: string | null
   changeType: ChangeType
+  /** Sheet row numbers (1-based) in each file, used for highlighting. */
+  originalRow?: number
+  revisedRow?: number
+  /** Output columns paired with columnName. */
+  revisedColumns?: string[]
+  /** Probably a change, but a person must confirm it. */
+  confirm?: boolean
   /** Present when changeType is 'error' — e.g. duplicate tag, missing column. */
   errorMessage?: string
 }
@@ -78,6 +85,12 @@ export interface ComparisonResult {
   config: ComparisonConfig
   summary: ComparisonSummary
   differences: DifferenceRow[]
+  onlyOriginalColumns?: string[]
+  onlyRevisedColumns?: string[]
+  tagColumns?: { original: string; revised: string }
+  columnPairs?: { original: string; revised: string[]; scale: number; mapped: boolean }[]
+  /** Every tag once, matched or not, as sheet row numbers. */
+  rowPairs?: { originalRow?: number; revisedRow?: number }[]
 }
 
 /** Filters applied client-side to the differences table. */

@@ -37,6 +37,9 @@ export function normalizeHeader(header: string): string {
 
 const NORMALIZED_ALIASES = new Set(TAG_COLUMN_ALIASES.map(normalizeHeader))
 
+/** Tried in this order only when no Tag heading exists: instrument, cable, then junction box. */
+const FALLBACK_GROUPS = [/^INSTRUMENT(TAG)?(NAME|NUMBER|NO)$/, /^CABLE(TAG(NAME|NUMBER|NO)?|NAME|NUMBER|NO)$/, /^(JB|JUNCTIONBOX)(TAG)?(NAME|NUMBER|NO)?$/]
+
 export interface TagColumnDetection {
   detected: string | null
   candidates: string[]
@@ -48,7 +51,11 @@ export interface TagColumnDetection {
  * - More than one match -> ambiguous; caller must ask the user to confirm.
  * - No match -> undetected; caller must ask the user to pick manually. */
 export function detectTagColumn(columns: string[]): TagColumnDetection {
-  const matches = columns.filter((c) => NORMALIZED_ALIASES.has(normalizeHeader(c)))
+  let matches = columns.filter((c) => NORMALIZED_ALIASES.has(normalizeHeader(c)) || normalizeHeader(c) === 'TAGNAME')
+  for (const group of FALLBACK_GROUPS) {
+    if (matches.length) break
+    matches = columns.filter((c) => group.test(normalizeHeader(c)))
+  }
   if (matches.length === 1) {
     return { detected: matches[0] ?? null, candidates: matches, isAmbiguous: false }
   }

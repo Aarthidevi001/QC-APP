@@ -40,6 +40,8 @@ export function readSheetRows(workbook: XLSX.WorkBook, sheetName: string): Sheet
     for (const [key, value] of Object.entries(row)) {
       cleaned[key.trim()] = value === null || value === undefined ? '' : String(value).trim()
     }
+    // Keep the sheet row number (hidden from Object.keys) for highlighting.
+    Object.defineProperty(cleaned, '__rowNum__', { value: (row as { __rowNum__?: number }).__rowNum__ })
     return cleaned
   })
 }

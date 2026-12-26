@@ -5,12 +5,16 @@ import { generateSampleWorkbooks } from '@/excel/utils/sampleData'
 import { createId } from '@/excel/utils/id'
 import { compareSheets } from './compareEngine'
 import { buildComparisonReport } from './buildReport'
+import { highlightWorkbook } from './highlightWorkbook'
+import { buildSideBySide } from './sideBySide'
+import type { SheetRows } from '@/excel/utils/workbook'
 import type { ComparisonApi, RunComparisonParams } from './types'
 import type { ComparisonResult } from '@/excel/types/domain'
 
 interface StoredWorkbook {
   workbook: XLSX.WorkBook
   fileName: string
+  file: File
 }
 
 /** Small artificial delay so async states (spinners, disabled buttons) are visible and testable. */
@@ -26,10 +30,24 @@ function settle<T>(value: T, ms = 450): Promise<T> {
 export class LocalComparisonApi implements ComparisonApi {
   private workbooks = new Map<string, StoredWorkbook>()
 
+  private runs = new Map<string, { original: File; revised: File; originalRows: SheetRows; revisedRows: SheetRows }>()
+
+  async buildSideBySide(result: ComparisonResult): Promise<Blob> {
+    const run = this.runs.get(result.id)
+    if (!run) throw new Error('Please run the comparison again.')
+    return buildSideBySide(result, run.originalRows, run.revisedRows)
+  }
+
+  async buildHighlighted(result: ComparisonResult, side: 'original' | 'revised'): Promise<Blob> {
+    const files = this.runs.get(result.id)
+    if (!files) throw new Error('Please run the comparison again.')
+    return highlightWorkbook(files[side], result, side)
+  }
+
   async uploadWorkbook(file: File, _slot: WorkbookSlot): Promise<UploadedWorkbook> {
     const { sheetNames, workbook } = await parseWorkbookFile(file)
     const id = createId('wb')
-    this.workbooks.set(id, { workbook, fileName: file.name })
+    this.workbooks.set(id, { workbook, fileName: file.name, file })
     return settle<UploadedWorkbook>({
       id,
       fileName: file.name,
@@ -61,6 +79,7 @@ export class LocalComparisonApi implements ComparisonApi {
     // then alias detection) and throws a descriptive error if it genuinely
     // can't — no need to duplicate that check here.
     const result = compareSheets(originalRows, revisedRows, config)
+    this.runs.set(result.id, { original: original.file, revised: revised.file, originalRows, revisedRows })
     return settle(result, 700)
   }
 
