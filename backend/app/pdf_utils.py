@@ -18,6 +18,19 @@ FALLBACK = {"line number": ("equipment number", "process equipment")}
 SHEET = "Instrument Index"
 clean = lambda s: " ".join((s or "").split())
 
+def _split_overlaps(words):
+    """Long text that spills over a border can touch the next cell's text and be read as one word.
+    The next cell's text starts back underneath the spill, so split wherever the position jumps back."""
+    out = []
+    for w in words:
+        start, chars = 0, w["chars"]
+        for i in range(1, len(chars) + 1):
+            if i == len(chars) or chars[i]["x0"] < chars[i - 1]["x1"] - 1:
+                part = chars[start:i]
+                out.append({**w, "text": "".join(c["text"] for c in part), "x0": part[0]["x0"]})
+                start = i
+    return out
+
 def _cells(words, row):
     """Cell texts. A word belongs to the cell it STARTS in, so long text that spills
     over a border is not cut or mixed into the next column."""
@@ -51,7 +64,8 @@ def _records(data):
     with pdfplumber.open(io.BytesIO(data)) as pdf:
         for n, page in enumerate(pdf.pages, 1):
             page = page.dedupe_chars()
-            words = page.extract_words(use_text_flow=True, keep_blank_chars=True)  # once per page: much faster
+            words = _split_overlaps(page.extract_words(use_text_flow=True, keep_blank_chars=True,
+                                                        return_chars=True))  # once per page: much faster
             for table in page.find_tables():
                 raw = [clean(c) for c in table.extract()[0]]
                 head = [_norm(c) for c in raw]

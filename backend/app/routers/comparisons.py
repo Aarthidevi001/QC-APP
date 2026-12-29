@@ -13,6 +13,7 @@ from app.dependencies import get_stored_workbook
 from app.excel_utils import SheetNotFoundError, parse_sheet
 from app.models import ComparisonResult, RunComparisonRequest, UnmatchedTag
 from app.report import build_comparison_report
+from app.revision_block import compare_title_blocks, highlight_title_blocks
 from app.storage import comparison_store, pdf_runs
 from app.tag_detection import AmbiguousTagColumnError, TagColumnNotFoundError
 
@@ -43,10 +44,19 @@ async def run_comparison(request: RunComparisonRequest) -> ComparisonResult:
         if bool(original_stored.pdf) != bool(revised_stored.pdf):
             raise HTTPException(status_code=400, detail={"message": "Upload two PDFs, or two Excel files."})
         config = request.config.model_copy(update={"ignoreCase": True}) if is_pdf else request.config
+        if is_pdf:  # a datasheet note that only the output has must still be compared
+            for column in revised_sheet.columns:
+                if column.startswith("note") and column not in original_sheet.columns:
+                    original_sheet.columns.append(column)
+                    for row in original_sheet.rows:
+                        row.values[column] = ""
         result = compare_sheets(original_sheet, revised_sheet, config)
         if is_pdf:
             _keep_mismatches(result, original_stored.marks, revised_stored.marks)
             result.identicalFiles = original_stored.pdf == revised_stored.pdf
+            revisions = [row for row, _, _ in compare_title_blocks(original_stored.pdf, revised_stored.pdf)]
+            result.differences = revisions + result.differences
+            result.summary.changedCount += len(revisions)
             pdf_runs.put(result.id, (original_stored, revised_stored))
     except AmbiguousTagColumnError as exc:
         raise HTTPException(status_code=422, detail={"message": str(exc), "candidates": exc.candidates}) from exc
@@ -91,13 +101,16 @@ def _keep_mismatches(result, original_marks, revised_marks) -> None:
     matched = result.summary.totalTagsCompared - len(result.onlyInInput) - len(result.onlyInOutput)
     kept = [d for d in result.differences if d.changeType == "changed"
             # datasheets (marks carry a label) also report a field left blank in the input
-            and (d.originalValue or len(original_marks[d.originalRow].get(d.columnName, ())) > 2)
+            and (d.originalValue or len(original_marks[d.originalRow].get(d.columnName, ())) > 2
+                 # a datasheet note or field that only the output has (newly added)
+                 or (d.columnName not in original_marks[d.originalRow]
+                     and len(revised_marks[d.revisedRow].get(d.columnName, ())) > 2))
             and d.columnName in revised_marks[d.revisedRow]]
     for d in kept:
         d.originalPage = original_marks[d.originalRow].get(d.columnName, (None,))[0]
         d.revisedPage = revised_marks[d.revisedRow].get(d.columnName, (None,))[0]
     for d in kept:
-        mark = original_marks[d.originalRow].get(d.columnName, ())
+        mark = original_marks[d.originalRow].get(d.columnName) or revised_marks[d.revisedRow].get(d.columnName, ())
         d.markKey = d.columnName
         if len(mark) > 2:
             d.columnName = mark[2]
@@ -116,9 +129,10 @@ def download_highlighted(comparison_id: str, side: str, inline: bool = False) ->
         raise HTTPException(status_code=404, detail={"message": "Please run the comparison again."})
     stored = files[0] if side == "original" else files[1]
     name = "Input_highlighted.pdf" if side == "original" else "Output_highlighted.pdf"
+    marked = highlight(stored.pdf, result.differences, stored.marks, side,
+                       result.onlyInInput if side == "original" else result.onlyInOutput)
     return Response(
-        content=highlight(stored.pdf, result.differences, stored.marks, side,
-                          result.onlyInInput if side == "original" else result.onlyInOutput),
+        content=highlight_title_blocks(marked, compare_title_blocks(files[0].pdf, files[1].pdf), side),
         media_type="application/pdf",
         headers={"Content-Disposition": f'{"inline" if inline else "attachment"}; filename="{name}"'},
     )
